@@ -69,11 +69,20 @@ services:
       context: ..
       dockerfile: docker/Dockerfile
     restart: unless-stopped
-    command: ["node", "node_modules/.bin/tsx", "jobs/worker.ts"]
-    env_file: [../.env.production]
+    # Let entrypoint.sh dispatch on APP_MODE instead of overriding the
+    # command here. This used to say
+    #   command: ["node", "node_modules/.bin/tsx", "jobs/worker.ts"]
+    # which wraps tsx's bin shim (a sh script, not JS) in `node` directly —
+    # entrypoint.sh has a comment explicitly warning against exactly this,
+    # and runs tsx unwrapped instead. Whatever tsx build this worked against
+    # before, a newer one broke it: "SyntaxError: missing ) after argument
+    # list" parsing the shim's `basedir=$(dirname ...)` line as JS, crash-
+    # looping the container forever under `restart: unless-stopped`.
     environment:
+      APP_MODE: worker
       DATABASE_URL: postgresql://app:${POSTGRES_PASSWORD}@postgres:5432/searchgap?schema=public&connection_limit=10
       REDIS_URL: redis://redis:6379
+    env_file: [../.env.production]
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
