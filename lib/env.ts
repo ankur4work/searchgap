@@ -32,9 +32,9 @@ const EnvSchema = z.object({
   SMTP_PORT: z.coerce.number().int().optional(),
   SMTP_USER: z.string().optional(),
   SMTP_PASS: z.string().optional(),
-  FROM_EMAIL: z.string().email().default('no-reply@gapfinder.solnix.store'),
-  SUPPORT_EMAIL: z.string().email().default('support@gapfinder.solnix.store'),
-  COMPANY_ADDRESS: z.string().default('GapFinder · Bangalore, India'),
+  FROM_EMAIL: z.string().email().default('no-reply@scrollora.online'),
+  SUPPORT_EMAIL: z.string().email().default('support@scrollora.online'),
+  COMPANY_ADDRESS: z.string().default('SearchScope · Bangalore, India'),
 
   // Analytics (optional self-hosted PostHog).
   POSTHOG_KEY: z.string().optional(),
@@ -52,7 +52,7 @@ const EnvSchema = z.object({
   // The app handle is config, not pricing: it addresses the hosted plan page at
   // /store/:store_handle/charges/:app_handle/pricing_plans. Must match the
   // handle in the dev dashboard.
-  SHOPIFY_APP_HANDLE: z.string().min(1).default('gapfinder'),
+  SHOPIFY_APP_HANDLE: z.string().min(1).default('searchscope'),
   // Invoice name of the FREE plan in the dashboard. Entitlement is decided by
   // comparing the subscription's name against this — see planFromSubscription
   // for why name, and not price, is the right signal. Dashboard marks this
@@ -66,7 +66,7 @@ const EnvSchema = z.object({
   // Shared secret required (in production) on admin/ops routes in addition to
   // the admin email — so a known email alone can't reach /admin or reingest.
   ADMIN_BEARER: z.string().default(''),
-  PRIVACY_CONTACT_EMAIL: z.string().email().default('privacy@gapfinder.solnix.store'),
+  PRIVACY_CONTACT_EMAIL: z.string().email().default('privacy@scrollora.online'),
   DPA_URL: z.string().url().optional(),
 
   // Rate limits (Redis token bucket). Tune per environment.
@@ -109,7 +109,7 @@ const BUILD_STUB: Env = {
   SUPPORT_EMAIL: 'support@build.invalid',
   COMPANY_ADDRESS: 'build stub',
   POSTHOG_HOST: 'https://app.posthog.com',
-  SHOPIFY_APP_HANDLE: 'gapfinder',
+  SHOPIFY_APP_HANDLE: 'searchscope',
   SHOPIFY_FREE_PLAN_NAME: 'Free',
   SENTRY_TRACES_SAMPLE_RATE: 0.1,
   ADMIN_EMAILS: '',

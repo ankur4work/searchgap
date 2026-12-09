@@ -31,14 +31,19 @@ function trackerSrc(): string {
 interface ScriptTagsQuery {
   scriptTags: {
     edges: Array<{ node: { id: string; src: string } }>;
-  };
+  } | null;
 }
 
 interface ScriptTagCreate {
+  // Nullable: Shopify returns `data.scriptTagCreate: null` (not an object with
+  // userErrors) when the mutation is rejected outright rather than failing
+  // business validation — e.g. this app's type can't create script tags
+  // ("Use theme app extensions instead"), which is exactly the case this
+  // function needs to fall back gracefully from.
   scriptTagCreate: {
     scriptTag: { id: string; src: string } | null;
     userErrors: Array<{ field: string[] | null; message: string }>;
-  };
+  } | null;
 }
 
 /**
@@ -56,7 +61,7 @@ export async function ensureTrackerScriptTag(
     const existing = await client.graphql<ScriptTagsQuery>(
       `query trackerScriptTags { scriptTags(first: 100) { edges { node { id src } } } }`,
     );
-    const match = existing.data?.scriptTags.edges.find((e) => e.node.src === src);
+    const match = existing.data?.scriptTags?.edges.find((e) => e.node.src === src);
     if (match) {
       logger.debug({ shop: store.shopDomain, id: match.node.id }, 'Tracker ScriptTag already present');
       return { created: false, id: match.node.id };
@@ -72,13 +77,17 @@ export async function ensureTrackerScriptTag(
       { input: { src, displayScope: 'ONLINE_STORE', cache: true } },
     );
 
-    const errors = res.data?.scriptTagCreate.userErrors ?? [];
+    const errors = res.data?.scriptTagCreate?.userErrors ?? [];
     if (errors.length > 0) {
       logger.warn({ shop: store.shopDomain, errors }, 'scriptTagCreate returned userErrors');
       return { created: false };
     }
+    if (!res.data?.scriptTagCreate) {
+      logger.warn({ shop: store.shopDomain }, 'scriptTagCreate returned no data — app type likely cannot create script tags');
+      return { created: false };
+    }
 
-    const id = res.data?.scriptTagCreate.scriptTag?.id;
+    const id = res.data.scriptTagCreate.scriptTag?.id;
     logger.info({ shop: store.shopDomain, id, src }, 'Tracker ScriptTag created');
     return { created: true, id };
   } catch (err) {

@@ -191,6 +191,10 @@ interface CatalogIndex {
   vocab: string[];
   /** token -> indices into `corpus`. Drives candidate prefiltering. */
   tokenToEntries: Map<string, number[]>;
+  /** word -> resolved candidate indices. See `wordCandidates`. */
+  wordCandidateCache: Map<string, number[]>;
+  /** canonical candidate-set key -> built Fuse index. See `fuseFor`. */
+  fuseCache: Map<string, Fuse<CorpusEntry>>;
 }
 
 /**
@@ -241,7 +245,14 @@ function getCatalogIndex(products: ProductRef[]): CatalogIndex {
     }
   });
 
-  const index: CatalogIndex = { normalized, corpus, vocab: [...vocabSet], tokenToEntries };
+  const index: CatalogIndex = {
+    normalized,
+    corpus,
+    vocab: [...vocabSet],
+    tokenToEntries,
+    wordCandidateCache: new Map(),
+    fuseCache: new Map(),
+  };
   catalogCache.set(products, index);
   return index;
 }
@@ -256,25 +267,77 @@ function getCatalogIndex(products: ProductRef[]): CatalogIndex {
  * A needle whose words are all shorter than 3 chars carries no usable signal;
  * the old overlap check waved those through, so every entry stays a candidate.
  */
+/**
+ * Candidate indices for a single word, memoized on the catalog index.
+ *
+ * The vocabulary scan below ("tokens that merely CONTAIN the word") is
+ * deterministic for a given (index, word) pair — the same catalog is reused
+ * across every query in a classification batch, and real query corpora repeat
+ * common words constantly. Without this cache the scan re-ran in full for
+ * every occurrence of every word across all 10k+ queries in a batch: O(queries
+ * x words x vocab size), tens of millions of substring checks that pushed a
+ * 30s budget to 46-50s on this machine despite the earlier per-query
+ * prefiltering work. Caching per word (not per needle, which may combine
+ * several words) maximizes reuse since words recur far more than whole
+ * needles do.
+ */
+function wordCandidates(index: CatalogIndex, word: string): number[] {
+  const cached = index.wordCandidateCache.get(word);
+  if (cached) return cached;
+
+  const seen = new Set<number>();
+  const result: number[] = [];
+  const addAll = (indices: number[] | undefined) => {
+    if (!indices) return;
+    for (const i of indices) {
+      if (!seen.has(i)) {
+        seen.add(i);
+        result.push(i);
+      }
+    }
+  };
+
+  addAll(index.tokenToEntries.get(word));
+  for (const token of index.vocab) {
+    if (token.length > word.length && token.includes(word)) {
+      addAll(index.tokenToEntries.get(token));
+    }
+  }
+
+  index.wordCandidateCache.set(word, result);
+  return result;
+}
+
 function candidateIndices(index: CatalogIndex, needle: string): number[] {
   const words = needle.split(' ').filter((w) => w.length >= 3);
   if (words.length === 0) return index.corpus.map((_, i) => i);
 
   const out = new Set<number>();
   for (const word of words) {
-    const exact = index.tokenToEntries.get(word);
-    if (exact) for (const i of exact) out.add(i);
-    // Tokens that merely CONTAIN the word ("widgets" for "widget"). Scanning
-    // the vocabulary is far cheaper than scanning the corpus: the vocabulary
-    // holds distinct tokens, the corpus repeats them once per product.
-    for (const token of index.vocab) {
-      if (token.length > word.length && token.includes(word)) {
-        const bucket = index.tokenToEntries.get(token);
-        if (bucket) for (const i of bucket) out.add(i);
-      }
-    }
+    for (const i of wordCandidates(index, word)) out.add(i);
   }
   return [...out];
+}
+
+/**
+ * Fuse index for a candidate set, memoized on the set's identity (not the
+ * needle). Distinct needles routinely prefilter down to the IDENTICAL
+ * candidate set — e.g. every numeric suffix of a shared leading word — so
+ * constructing a fresh Fuse index per query repeats the same build. The key
+ * is cheap relative to a Fuse build (sorting a few thousand ints vs.
+ * indexing them), and a cache miss costs only that sort — safe even for
+ * workloads where candidate sets rarely repeat.
+ */
+function fuseFor(index: CatalogIndex, candidates: number[]): Fuse<CorpusEntry> {
+  const key = candidates.length <= 1 ? String(candidates[0] ?? '') : [...candidates].sort((a, b) => a - b).join(',');
+  const cached = index.fuseCache.get(key);
+  if (cached) return cached;
+  const fuse = new Fuse(
+    candidates.map((i) => index.corpus[i] as CorpusEntry),
+    FUSE_OPTIONS,
+  );
+  index.fuseCache.set(key, fuse);
+  return fuse;
 }
 
 function findExactMatch(qNorm: string, products: ProductRef[]): ProductRef | null {
@@ -312,10 +375,7 @@ function fuzzyMatch(qNorm: string, products: ProductRef[]): FuzzyHit | null {
     // to conclude nothing.
     const candidates = candidateIndices(index, needle);
     if (candidates.length === 0) continue;
-    const fuse = new Fuse(
-      candidates.map((i) => index.corpus[i] as CorpusEntry),
-      FUSE_OPTIONS,
-    );
+    const fuse = fuseFor(index, candidates);
     const results = fuse.search(needle);
     for (const r of results) {
       const score = r.score ?? 1;

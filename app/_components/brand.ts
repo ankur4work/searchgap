@@ -1,11 +1,11 @@
 /**
- * GapFinder design tokens.
+ * SearchScope design tokens.
  *
  * Single source of truth for brand colour, elevation and radius across the
  * embedded app and the public marketing/legal pages. Before this existed the
  * palette was ~30 hard-coded hexes spread over six files, which is why the
- * SearchGap → GapFinder rebrand touched every page. Add new surfaces here, not
- * inline.
+ * SearchGap → GapFinder → SearchScope rebrands each touched every page. Add
+ * new surfaces here, not inline.
  *
  * Palette rationale: indigo/violet primary deliberately avoids Shopify admin's
  * own green so the app reads as its own product, and it keeps red / amber /
@@ -19,10 +19,10 @@
 
 export const BRAND = {
   /** Product name, as shown to merchants. */
-  name: 'GapFinder',
-  /** Split for the two-tone wordmark: `Gap` + `Finder`. */
-  nameLead: 'Gap',
-  nameTail: 'Finder',
+  name: 'SearchScope',
+  /** Split for the two-tone wordmark: `Search` + `Scope`. */
+  nameLead: 'Search',
+  nameTail: 'Scope',
   tagline: 'Turn Shopify search gaps into revenue.',
 } as const;
 

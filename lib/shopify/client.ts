@@ -244,6 +244,19 @@ export class ShopifyClient {
           attempt += 1;
           continue;
         }
+        // Any other top-level GraphQL error (as opposed to a mutation's own
+        // userErrors, which callers already see in `body.data`) was falling
+        // through to here and getting silently dropped. Callers then saw
+        // `data` missing the field they expected and raised a generic
+        // "returned no X" error with no way to tell what actually went wrong —
+        // that is exactly what masked the real cause of the products
+        // ingestion DLQ failures (bulkOperationRunQuery returned no operation).
+        if (!throttled) {
+          logger.warn(
+            { shop: this.shopDomain, requestId, errors: body.errors },
+            'GraphQL request returned top-level errors',
+          );
+        }
       }
 
       return body;

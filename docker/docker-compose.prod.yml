@@ -25,7 +25,12 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
-    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "512mb", "--maxmemory-policy", "allkeys-lru"]
+    # noeviction, not allkeys-lru: Redis is BullMQ's source of truth here, not
+    # a cache. LRU eviction would silently drop queued/delayed job data under
+    # memory pressure; noeviction instead rejects writes loudly (OOM errors),
+    # which is recoverable — silent job loss is not. See BullMQ's own startup
+    # warning, which fires on every boot against this image's prior setting.
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "512mb", "--maxmemory-policy", "noeviction"]
     volumes:
       - redisdata:/data
     healthcheck:
@@ -48,7 +53,11 @@ services:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
     healthcheck:
-      test: ["CMD", "wget", "--spider", "-q", "http://localhost:3000/api/health?strict=1"]
+      # wget isn't in node:20-bookworm-slim, so this always failed with
+      # "executable file not found in $PATH" and reported the container
+      # unhealthy even when it was serving fine. Node ships a global fetch,
+      # so use that instead of adding a package just for this check.
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/api/health?strict=1').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 30s
       timeout: 5s
       retries: 3

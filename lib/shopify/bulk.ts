@@ -59,20 +59,23 @@ export async function runBulkQuery<T>(
   onRecord: (record: T) => Promise<void> | void,
 ): Promise<{ objectCount: number }> {
   const start = await client.graphql<{
+    // Nullable: Shopify returns `data.bulkOperationRunQuery: null` (not an
+    // object with userErrors) when the mutation is rejected outright rather
+    // than failing business validation — e.g. an access-scope restriction.
     bulkOperationRunQuery: {
       bulkOperation: { id: string; status: BulkStatus } | null;
       userErrors: Array<{ field: string[]; message: string }>;
-    };
+    } | null;
   }>(RUN_MUTATION, { query });
 
-  const userErrors = start.data?.bulkOperationRunQuery.userErrors ?? [];
+  const userErrors = start.data?.bulkOperationRunQuery?.userErrors ?? [];
   if (userErrors.length > 0) {
     throw new BulkOperationError(
       `bulkOperationRunQuery userErrors: ${userErrors.map((e) => e.message).join('; ')}`,
       'FAILED',
     );
   }
-  const op = start.data?.bulkOperationRunQuery.bulkOperation;
+  const op = start.data?.bulkOperationRunQuery?.bulkOperation;
   if (!op) {
     throw new BulkOperationError('bulkOperationRunQuery returned no operation', 'FAILED');
   }

@@ -1,13 +1,13 @@
 {%- comment -%}
-  GapFinder Storefront Tracker — app embed block.
+  SearchScope Storefront Tracker — app embed block.
 
-  Once a merchant installs GapFinder and enables this embed in their theme
-  editor (Theme → App embeds → toggle "GapFinder Storefront Tracker"), the
+  Once a merchant installs SearchScope and enables this embed in their theme
+  editor (Theme → App embeds → toggle "SearchScope Storefront Tracker"), the
   script below loads on every page and captures every storefront search:
   what shoppers typed, how many results came back, whether they clicked.
 
   No PII is captured — only the query string, result count, and a timestamp.
-  See https://gapfinder.solnix.store/methodology for full details.
+  See https://scrollora.online/methodology for full details.
 
   ⚠️ The script src below is hard-coded and CANNOT be derived at render time —
   an app embed block has no access to the app's own URL. It must always match
@@ -22,15 +22,15 @@
 
 {% if block.settings.enabled %}
   <script
-    src="https://gapfinder.solnix.store/tracker.js"
+    src="https://scrollora.online/tracker.js"
     defer
-    data-gapfinder="storefront-tracker"
+    data-searchscope="storefront-tracker"
   ></script>
 {% endif %}
 
 {% schema %}
 {
-  "name": "GapFinder Tracker",
+  "name": "SearchScope Tracker",
   "target": "head",
   "settings": [
     {
@@ -38,7 +38,7 @@
       "id": "enabled",
       "label": "Enable storefront search tracking",
       "default": true,
-      "info": "Captures shopper search queries to surface revenue gaps. Required for GapFinder to work."
+      "info": "Captures shopper search queries to surface revenue gaps. Required for SearchScope to work."
     }
   ]
 }

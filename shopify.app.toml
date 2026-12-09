@@ -1,8 +1,8 @@
 # Learn more about configuring your app at https://shopify.dev/docs/apps/tools/cli/configuration
 
-client_id = "0546f9515e4b670f341c8ffc92e2de06"
-name = "GapFinder"
-application_url = "https://gapfinder.solnix.store"
+client_id = "7afd6785bdeec73bf7a3b13ffd496e75"
+name = "SearchScope"
+application_url = "https://scrollora.online"
 embedded = true
 
 [build]
@@ -38,8 +38,15 @@ scopes = "read_orders,read_products,read_content,read_themes,write_script_tags"
 optional_scopes = [ ]
 use_legacy_install_flow = false
 
+[network_access]
+# Required since Dec 8, 2026 for public apps using script tags / theme app
+# extensions on the online store. tracker.js (ScriptTag + storefront-tracker
+# embed) only ever loads from and POSTs back to our own app domain — no
+# third-party hosts.
+allowed_sources = [ "https://scrollora.online" ]
+
 [auth]
-redirect_urls = [ "https://gapfinder.solnix.store/api/auth/callback" ]
+redirect_urls = [ "https://scrollora.online/api/auth/callback" ]
 
 [pos]
 embedded = false
