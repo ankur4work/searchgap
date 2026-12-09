@@ -292,7 +292,7 @@ export function DashboardOverview({
                 fontWeight: 700,
               }}
             >
-              GF
+              SS
             </div>
             <BlockStack gap="050">
               <Text as="h1" variant="headingXl">
