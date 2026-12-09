@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Page, Layout, BlockStack, SkeletonBodyText, Card } from '@shopify/polaris';
+import { Page, Layout, BlockStack, SkeletonBodyText, Card, Banner, Button } from '@shopify/polaris';
 import { trpc } from '@/lib/trpc/client';
 import { useTrpcAuth } from '@/lib/trpc/provider';
 import { RevenueHero } from '../_components/RevenueHero';
@@ -94,6 +94,28 @@ export default function DashboardPage(): JSX.Element {
       });
     }
   }, [summary.data]);
+
+  // A session-token failure (see getFreshShopifyIdToken's timeout) lands here
+  // as summary.isError, not as a perpetually-pending query — surface it rather
+  // than showing the loading skeleton forever with nothing the merchant can do.
+  if (auth.ready && summary.isError) {
+    return (
+      <Page title="Dashboard">
+        <Layout>
+          <Layout.Section>
+            <Banner tone="critical" title="Couldn't load your dashboard">
+              <BlockStack gap="200">
+                <p>
+                  {summary.error?.message ?? 'We lost the connection to Shopify for a moment.'}
+                </p>
+                <Button onClick={() => summary.refetch()}>Try again</Button>
+              </BlockStack>
+            </Banner>
+          </Layout.Section>
+        </Layout>
+      </Page>
+    );
+  }
 
   if (!auth.ready || summary.isLoading || !summary.data) {
     return (

@@ -43,13 +43,25 @@ async function waitForShopifyBridge(): Promise<boolean> {
   return false;
 }
 
+// App Bridge's idToken() is a bare promise with no timeout of its own. When it
+// hangs — observed after a backend outage left stale embedded-session state —
+// every await on it blocks forever with nothing to catch: not the bootstrap
+// loop below, and not a single subsequent tRPC request, since this same
+// function backs the httpBatchLink fetch override too. The whole app was
+// stuck on its loading skeleton permanently, with no console error, because
+// nothing ever got the chance to fail. Racing it against a timeout turns that
+// hang into an ordinary "no token" outcome the rest of the code already knows
+// how to handle.
 async function getFreshShopifyIdToken(): Promise<string | null> {
   if (typeof window === 'undefined') return null;
   const tokenFn = window.shopify?.idToken;
   if (typeof tokenFn !== 'function') return null;
 
   try {
-    const token = await tokenFn();
+    const token = await Promise.race([
+      tokenFn(),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 5000)),
+    ]);
     return token || null;
   } catch {
     return null;
