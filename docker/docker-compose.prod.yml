@@ -47,8 +47,14 @@ services:
     restart: unless-stopped
     env_file: [../.env.production]
     environment:
-      DATABASE_URL: postgresql://app:${POSTGRES_PASSWORD}@postgres:5432/searchgap?schema=public&connection_limit=15&pool_timeout=10
-      REDIS_URL: redis://redis:6379
+      # Exact container names, not the "postgres"/"redis" service aliases.
+      # Coolify's own proxy network (below) defines its OWN "redis" alias for
+      # its internal Redis — a container on both networks resolves the bare
+      # name ambiguously, and picked Coolify's password-protected instance
+      # ("NOAUTH Authentication required"), not this stack's. Container names
+      # are unique across the whole host regardless of which networks overlap.
+      DATABASE_URL: postgresql://app:${POSTGRES_PASSWORD}@searchgap-postgres-1:5432/searchgap?schema=public&connection_limit=15&pool_timeout=10
+      REDIS_URL: redis://searchgap-redis-1:6379
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -62,7 +68,13 @@ services:
       timeout: 5s
       retries: 3
       start_period: 30s
-    networks: [internal, web]
+    # "coolify" is Traefik's actual proxy network — app must be on it to be
+    # routable at all. A prior manual `docker network connect coolify
+    # searchgap-app-1` fixed this live but wasn't captured here, so it would
+    # have silently reverted on the next --force-recreate. The old "web"
+    # network below was a same-named placeholder we created by hand earlier
+    # and Traefik never actually used it.
+    networks: [internal, coolify]
 
   worker:
     build:
@@ -80,12 +92,18 @@ services:
     # looping the container forever under `restart: unless-stopped`.
     environment:
       APP_MODE: worker
-      DATABASE_URL: postgresql://app:${POSTGRES_PASSWORD}@postgres:5432/searchgap?schema=public&connection_limit=10
-      REDIS_URL: redis://redis:6379
+      # Same reason as the app service above — exact container names, not the
+      # ambiguous "postgres"/"redis" aliases.
+      DATABASE_URL: postgresql://app:${POSTGRES_PASSWORD}@searchgap-postgres-1:5432/searchgap?schema=public&connection_limit=10
+      REDIS_URL: redis://searchgap-redis-1:6379
     env_file: [../.env.production]
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
+    # No "coolify" network here — worker has no HTTP server for Traefik to
+    # route to, so it never needed the attachment that caused the Redis
+    # collision on app. If it was manually connected earlier tonight,
+    # disconnect it (see deploy command).
     networks: [internal]
 
   # Nightly pg_dump → S3 backup. DISABLED for initial bring-up (no S3 bucket yet).
@@ -112,5 +130,5 @@ volumes:
 
 networks:
   internal:
-  web:
-    external: true  # provided by Coolify's reverse proxy
+  coolify:
+    external: true  # Coolify's real Traefik/proxy network — see app's networks: above
