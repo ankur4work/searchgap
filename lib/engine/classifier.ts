@@ -182,15 +182,23 @@ interface CorpusEntry {
   kind: 'title' | 'tag';
 }
 
+/** Substrings are indexed at this length — see `ngramIndex`. */
+const NGRAM_LEN = 3;
+
 interface CatalogIndex {
   /** Per-product normalized title + tags, for the exact/substring pass. */
   normalized: Array<{ product: ProductRef; title: string; tags: string[] }>;
   /** Flat title+tag corpus. Fuzzy scoring runs over a subset of this. */
   corpus: CorpusEntry[];
-  /** Every distinct whitespace token across all haystacks. */
-  vocab: string[];
   /** token -> indices into `corpus`. Drives candidate prefiltering. */
   tokenToEntries: Map<string, number[]>;
+  /**
+   * NGRAM_LEN-char substring -> every distinct token containing it anywhere.
+   * Lets `wordCandidates` look up only tokens that could possibly contain a
+   * given word as a substring, instead of scanning the entire vocabulary for
+   * every distinct word. See `wordCandidates`.
+   */
+  ngramIndex: Map<string, Set<string>>;
   /** word -> resolved candidate indices. See `wordCandidates`. */
   wordCandidateCache: Map<string, number[]>;
   /** canonical candidate-set key -> built Fuse index. See `fuseFor`. */
@@ -245,11 +253,21 @@ function getCatalogIndex(products: ProductRef[]): CatalogIndex {
     }
   });
 
+  const ngramIndex = new Map<string, Set<string>>();
+  for (const token of vocabSet) {
+    for (let i = 0; i + NGRAM_LEN <= token.length; i += 1) {
+      const gram = token.slice(i, i + NGRAM_LEN);
+      const bucket = ngramIndex.get(gram);
+      if (bucket) bucket.add(token);
+      else ngramIndex.set(gram, new Set([token]));
+    }
+  }
+
   const index: CatalogIndex = {
     normalized,
     corpus,
-    vocab: [...vocabSet],
     tokenToEntries,
+    ngramIndex,
     wordCandidateCache: new Map(),
     fuseCache: new Map(),
   };
@@ -280,6 +298,16 @@ function getCatalogIndex(products: ProductRef[]): CatalogIndex {
  * prefiltering work. Caching per word (not per needle, which may combine
  * several words) maximizes reuse since words recur far more than whole
  * needles do.
+ *
+ * Caching does nothing for a word that is itself unique per query (a size, a
+ * SKU, a model number) — every such word is still a guaranteed cache MISS, so
+ * a catalog with many distinct numeric tokens paid O(distinct words x vocab
+ * size) regardless of caching. The `ngramIndex` lookup below replaces the
+ * full-vocab scan: any token long enough to contain `word` as a substring
+ * must contain word's leading NGRAM_LEN characters somewhere, so looking
+ * those candidates up directly (then verifying with the same `.includes`
+ * check as before) finds the same matches without visiting tokens that can't
+ * possibly qualify.
  */
 function wordCandidates(index: CatalogIndex, word: string): number[] {
   const cached = index.wordCandidateCache.get(word);
@@ -298,7 +326,8 @@ function wordCandidates(index: CatalogIndex, word: string): number[] {
   };
 
   addAll(index.tokenToEntries.get(word));
-  for (const token of index.vocab) {
+  const gram = word.slice(0, NGRAM_LEN);
+  for (const token of index.ngramIndex.get(gram) ?? []) {
     if (token.length > word.length && token.includes(word)) {
       addAll(index.tokenToEntries.get(token));
     }
@@ -327,6 +356,14 @@ function candidateIndices(index: CatalogIndex, needle: string): number[] {
  * is cheap relative to a Fuse build (sorting a few thousand ints vs.
  * indexing them), and a cache miss costs only that sort — safe even for
  * workloads where candidate sets rarely repeat.
+ *
+ * (A full-corpus-once variant was tried here — build one Fuse index over
+ * everything and filter its results down to the candidate set instead of
+ * prefiltering what Fuse indexes. It measured far WORSE: Fuse's search cost
+ * scales with corpus size scanned, not just index-build cost, so searching
+ * the full ~15k-entry corpus on every query was more expensive than
+ * rebuilding a small subset index repeatedly. Prefiltering before Fuse, as
+ * below, is the one that's actually fast.)
  */
 function fuseFor(index: CatalogIndex, candidates: number[]): Fuse<CorpusEntry> {
   const key = candidates.length <= 1 ? String(candidates[0] ?? '') : [...candidates].sort((a, b) => a - b).join(',');

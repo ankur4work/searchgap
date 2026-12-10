@@ -386,7 +386,7 @@ export function DashboardOverview({
                 See the full picture
               </Text>
               <Text as="p" tone="subdued" variant="bodySm">
-                Free shows your top 5 gaps. Growth unlocks every gap with revenue estimates,
+                Free shows your top 15 gaps. Growth unlocks every gap with revenue estimates,
                 keyword fix suggestions and the weekly digest. Cancel anytime.
               </Text>
             </BlockStack>

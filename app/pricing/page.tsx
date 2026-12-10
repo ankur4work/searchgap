@@ -20,10 +20,10 @@ import { BRAND, COLOR, RADIUS, SHADOW } from '../_components/brand';
  */
 const FREE_FEATURES = [
   { included: true, label: 'Real-time storefront tracker (auto-installs, no code)' },
-  { included: true, label: 'Top 5 highest-revenue search gaps visible' },
+  { included: true, label: 'Top 15 highest-revenue search gaps visible' },
   { included: true, label: 'Three-way gap classification (missing / wrong match / low interest)' },
   { included: true, label: 'Weekly snapshot of search performance' },
-  { included: false, label: 'Full gap list — every missed search, not just the top 5' },
+  { included: false, label: 'Full gap list — every missed search, not just the top 15' },
   { included: false, label: 'Dollar revenue estimate on each gap' },
   { included: false, label: 'Weekly digest email' },
   { included: false, label: 'Keyword fix suggestions with matched product' },
@@ -358,7 +358,7 @@ export default function PricingPage(): JSX.Element {
               and only lets the merchant change it.
             </Text>
             <Text as="p" tone="subdued" variant="bodySm">
-              You&rsquo;ll go back to the top 5 gaps and lose revenue estimates, keyword fix
+              You&rsquo;ll go back to the top 15 gaps and lose revenue estimates, keyword fix
               suggestions and the weekly digest.{' '}
               <strong>Your historical data is kept</strong> — resubscribe any time and it&rsquo;s
               all still there. Shopify issues a prorated credit for the unused part of your billing

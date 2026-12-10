@@ -50,7 +50,7 @@ export function UpgradeModal({ open, onClose, storeId }: Props): JSX.Element {
           <Text as="p">Growth unlocks:</Text>
           <List type="bullet">
             <List.Item>
-              Every product gap — not just the top 5 — with full revenue numbers.
+              Every product gap — not just the top 15 — with full revenue numbers.
             </List.Item>
             <List.Item>A dollar revenue estimate on each gap, with a low/high band.</List.Item>
             <List.Item>Keyword fix suggestions with the matched product title.</List.Item>

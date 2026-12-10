@@ -47,4 +47,4 @@ export function requirePlan(minPlan: Plan) {
   });
 }
 
-export const FREE_PLAN_VISIBLE_GAPS = 5;
+export const FREE_PLAN_VISIBLE_GAPS = 15;

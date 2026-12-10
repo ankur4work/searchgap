@@ -117,7 +117,7 @@ export const dashboardRouter = router({
     .input(
       z.object({
         type: TypeFilterSchema.default('ALL'),
-        limit: z.number().int().positive().max(100).default(20),
+        limit: z.number().int().positive().max(100).default(50),
         offset: z.number().int().min(0).default(0),
       }),
     )
