@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
+import Script from 'next/script';
 import { Providers } from './providers';
 import { BRAND } from './_components/brand';
 import '@shopify/polaris/build/esm/styles.css';
@@ -22,14 +23,20 @@ export default function RootLayout({ children }: { children: ReactNode }): JSX.E
   return (
     <html lang="en">
       <head>
-        {/* App Bridge MUST be the first script — no async/defer/type=module.
-            Rendered server-side so data-api-key is always the runtime value. */}
-        {/* eslint-disable-next-line @next/next/no-sync-scripts */}
-        <script
+        {/* shopify-api-key meta tag must precede the App Bridge script (Shopify's
+            own check verifies the order). Rendered server-side so both carry the
+            runtime value. */}
+        <meta name="shopify-api-key" content={apiKey} />
+        {/* strategy="beforeInteractive" is the only Next.js mechanism that injects
+            a script into the served HTML ahead of Next's own framework/hydration
+            bundles — a plain <script> tag here still gets rendered after those,
+            even though it's the first JSX child, which fails Shopify's "App
+            Bridge loads before any other script" check. */}
+        <Script
           src="https://cdn.shopify.com/shopifycloud/app-bridge.js"
           data-api-key={apiKey}
+          strategy="beforeInteractive"
         />
-        <meta name="shopify-api-key" content={apiKey} />
       </head>
       <body>
         <Providers>{children}</Providers>
