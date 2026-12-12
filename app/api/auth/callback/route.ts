@@ -5,7 +5,6 @@ import { prisma } from '@/lib/prisma';
 import { verifyOAuthHmac } from '@/lib/shopify/hmac';
 import { OAuthCallbackSchema, isValidShopDomain } from '@/lib/shopify/validators';
 import { upsertStoreWithToken, refreshStoreToken } from '@/lib/shopify/store';
-import { ensureTrackerScriptTag } from '@/lib/shopify/script-tag';
 import { fetchActiveSubscription, planFromSubscription } from '@/lib/shopify/billing';
 import { invalidateSummary } from '@/lib/cache';
 import { exchangeOfflineAccessToken } from '@/lib/shopify/token-exchange';
@@ -83,11 +82,9 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   });
 
   // Webhooks are declared in shopify.app.toml [[webhooks.subscriptions]] and
-  // auto-registered by Shopify. Storefront tracker is delivered TWO ways: a
-  // theme app embed (merchant-controllable, off by default) AND an auto-injected
-  // ScriptTag below, so search tracking works with zero merchant action from the
-  // moment the app is installed. See lib/shopify/script-tag.ts.
-  await ensureTrackerScriptTag(store);
+  // auto-registered by Shopify. Storefront tracker is delivered solely via the
+  // theme app extension (extensions/storefront-tracker) — merchants enable it
+  // as an app embed in their theme editor.
   const { enqueueInstallBackfill } = await import('@/jobs/schedule');
   await enqueueInstallBackfill(store.id);
   track({
@@ -144,12 +141,6 @@ async function handleEmbeddedBootstrap(req: NextRequest): Promise<NextResponse> 
         scope: exchanged.scope,
         expiresIn: exchanged.expiresIn,
       });
-
-  // Ensure the storefront tracker ScriptTag exists on every bootstrap. This
-  // is idempotent (no-ops if already present) and self-heals stores that were
-  // installed before auto-injection existed, so tracking starts capturing
-  // searches without any merchant action.
-  await ensureTrackerScriptTag(store);
 
   // Enqueue a backfill on first install, and again when the data has gone
   // stale — but never on an ordinary app open, which would sync on every page
