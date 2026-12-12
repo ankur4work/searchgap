@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
-import Script from 'next/script';
 import { Providers } from './providers';
 import { BRAND } from './_components/brand';
 import '@shopify/polaris/build/esm/styles.css';
@@ -27,21 +26,23 @@ export default function RootLayout({ children }: { children: ReactNode }): JSX.E
             own check verifies the order). Rendered server-side so both carry the
             runtime value. */}
         <meta name="shopify-api-key" content={apiKey} />
-        {/* strategy="beforeInteractive" is the only Next.js mechanism that injects
-            a script into the served HTML ahead of Next's own framework/hydration
-            bundles — a plain <script> tag here still gets rendered after those,
-            even though it's the first JSX child, which fails Shopify's "App
-            Bridge loads before any other script" check.
-            next/script inserts this element via document.createElement, which
-            defaults the DOM `async` property to true even with no `async`
-            attribute in the markup. App Bridge's runtime now reads that live
-            property and aborts ("must not use async, defer or type=module")
-            — explicit async={false} is required to actually clear it. */}
-        <Script
-          src="https://cdn.shopify.com/shopifycloud/app-bridge.js"
-          data-api-key={apiKey}
-          strategy="beforeInteractive"
-          async={false}
+        {/* next/script's strategy="beforeInteractive" always creates this element
+            via document.createElement + manual DOM insertion, which defaults the
+            element's live `async` IDL property to true — and there is no prop
+            that overrides it; passing async={false} is silently dropped by
+            Next's loader. App Bridge's runtime reads that live property and
+            aborts ("must not use async, defer or type=module"), so idToken()
+            never exists and every session-token call hangs forever.
+            document.write from a synchronous inline script is the only way to
+            get a genuinely parser-inserted (non-async) <script> tag that still
+            loads before anything else: the parser pauses on the write, inserts
+            the markup in place, and continues from there — identical to the
+            tag being hand-written in the original HTML. */}
+        <script
+          // eslint-disable-next-line react/no-danger
+          dangerouslySetInnerHTML={{
+            __html: `document.write('<script src="https://cdn.shopify.com/shopifycloud/app-bridge.js" data-api-key="${apiKey}"><\\/script>')`,
+          }}
         />
       </head>
       <body>
