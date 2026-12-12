@@ -20,7 +20,7 @@ export const APP_CLIENT_ID = '7afd6785bdeec73bf7a3b13ffd496e75';
 export const APP_HOST = 'scrollora.online';
 
 /** Matches `access_scopes.scopes` in shopify.app.toml. Order-insensitive. */
-export const APP_SCOPES = 'read_orders,read_products,read_content,read_themes,write_script_tags';
+export const APP_SCOPES = 'read_orders,read_products,read_content,read_themes';
 
 /** Normalize a comma-separated scope string for order-insensitive comparison. */
 function normalizeScopes(raw: string): string {
