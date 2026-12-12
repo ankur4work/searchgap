@@ -31,11 +31,17 @@ export default function RootLayout({ children }: { children: ReactNode }): JSX.E
             a script into the served HTML ahead of Next's own framework/hydration
             bundles — a plain <script> tag here still gets rendered after those,
             even though it's the first JSX child, which fails Shopify's "App
-            Bridge loads before any other script" check. */}
+            Bridge loads before any other script" check.
+            next/script inserts this element via document.createElement, which
+            defaults the DOM `async` property to true even with no `async`
+            attribute in the markup. App Bridge's runtime now reads that live
+            property and aborts ("must not use async, defer or type=module")
+            — explicit async={false} is required to actually clear it. */}
         <Script
           src="https://cdn.shopify.com/shopifycloud/app-bridge.js"
           data-api-key={apiKey}
           strategy="beforeInteractive"
+          async={false}
         />
       </head>
       <body>
